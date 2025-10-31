@@ -1,0 +1,1516 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>dependgen: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/srgg/testify/depend/cmd/dependgen/config.go (88.9%)</option>
+				
+				<option value="file1">github.com/srgg/testify/depend/cmd/dependgen/generator.go (72.9%)</option>
+				
+				<option value="file2">github.com/srgg/testify/depend/cmd/dependgen/main.go (4.0%)</option>
+				
+				<option value="file3">github.com/srgg/testify/depend/cmd/dependgen/scanner.go (82.7%)</option>
+				
+				<option value="file4">github.com/srgg/testify/depend/cmd/dependgen/selector.go (94.7%)</option>
+				
+				<option value="file5">github.com/srgg/testify/depend/cmd/dependgen/validator.go (100.0%)</option>
+				
+				<option value="file6">github.com/srgg/testify/depend/deps.go (100.0%)</option>
+				
+				<option value="file7">github.com/srgg/testify/depend/runtime.go (65.7%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">no coverage</span>
+				<span class="cov1">low coverage</span>
+				<span class="cov2">*</span>
+				<span class="cov3">*</span>
+				<span class="cov4">*</span>
+				<span class="cov5">*</span>
+				<span class="cov6">*</span>
+				<span class="cov7">*</span>
+				<span class="cov8">*</span>
+				<span class="cov9">*</span>
+				<span class="cov10">high coverage</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package main
+
+import (
+        "flag"
+        "fmt"
+        "os"
+        "path/filepath"
+        "strings"
+)
+
+// Config holds the configuration for the dependgen tool.
+type Config struct {
+        TargetSuite    string   // Specific suite to generate (empty for auto-detect or multi-suite)
+        WorkingDir     string   // Current working directory
+        AutoDetectMode bool     // Whether running in go:generate auto-detect mode
+        GOFile         string   // GOFILE environment variable value
+        FilesToScan    []string // List of test files to scan
+        Verbose        bool     // Enable verbose logging
+}
+
+// parseConfig parses command-line arguments and environment variables
+// to build the code generation configuration.
+func parseConfig() (*Config, error) <span class="cov10" title="14">{
+        cfg := &amp;Config{}
+
+        // Parse flags
+        verbose := flag.Bool("v", false, "verbose output")
+        flag.Parse()
+
+        cfg.Verbose = *verbose
+
+        // Parse command-line arguments (non-flag arguments)
+        args := flag.Args()
+        if len(args) &gt; 0 </span><span class="cov4" title="3">{
+                cfg.TargetSuite = args[0]
+        }</span>
+
+        // Get working directory
+        <span class="cov10" title="14">dir, err := os.Getwd()
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to get current directory: %w", err)
+        }</span>
+        <span class="cov10" title="14">cfg.WorkingDir = dir
+
+        // Check for the GOFILE environment variable (set by go:generate)
+        cfg.GOFile = os.Getenv("GOFILE")
+
+        // Validate GOFILE for security (defense in depth against path traversal)
+        if cfg.GOFile != "" </span><span class="cov8" title="9">{
+                if filepath.IsAbs(cfg.GOFile) </span><span class="cov1" title="1">{
+                        return nil, fmt.Errorf("invalid GOFILE: must be a relative filename, got absolute path: %s", cfg.GOFile)
+                }</span>
+                <span class="cov8" title="8">if strings.Contains(cfg.GOFile, "..") </span><span class="cov5" title="4">{
+                        return nil, fmt.Errorf("invalid GOFILE: path traversal not allowed: %s", cfg.GOFile)
+                }</span>
+                // Normalize to ensure it's just a filename without directory components
+                <span class="cov5" title="4">if filepath.Dir(cfg.GOFile) != "." </span><span class="cov1" title="1">{
+                        return nil, fmt.Errorf("invalid GOFILE: must be a filename in current directory, got: %s", cfg.GOFile)
+                }</span>
+        }
+
+        <span class="cov8" title="8">cfg.AutoDetectMode = cfg.TargetSuite == "" &amp;&amp; cfg.GOFile != ""
+
+        // Determine which files to scan
+        if cfg.TargetSuite == "" </span><span class="cov6" title="5">{
+                if cfg.GOFile != "" </span><span class="cov3" title="2">{
+                        // GOFILE set by go:generate - scan only that file
+                        cfg.FilesToScan = []string{filepath.Join(dir, cfg.GOFile)}
+                }</span> else<span class="cov4" title="3"> {
+                        // No GOFILE - scan all test files
+                        files, err := scanTestFiles(dir)
+                        if err != nil </span><span class="cov0" title="0">{
+                                return nil, err
+                        }</span>
+                        <span class="cov4" title="3">cfg.FilesToScan = files</span>
+                }
+        } else<span class="cov4" title="3"> {
+                // Explicit suite mode: scan all test files
+                files, err := scanTestFiles(dir)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov4" title="3">cfg.FilesToScan = files</span>
+        }
+
+        <span class="cov8" title="8">return cfg, nil</span>
+}
+
+// scanTestFiles scans for all *_test.go files in the given directory.
+// Returns a list of absolute paths to test files found.
+func scanTestFiles(dir string) ([]string, error) <span class="cov8" title="10">{
+        files, err := filepath.Glob(filepath.Join(dir, "*_test.go"))
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to scan test files: %w", err)
+        }</span>
+        <span class="cov8" title="10">return files, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package main
+
+import (
+        "bytes"
+        "fmt"
+        "os"
+        "path/filepath"
+        "runtime/debug"
+        "strings"
+        "text/template"
+)
+
+// getVersion returns the module version from build info, or "(devel)" if unavailable.
+// This matches the behavior of standard Go tools like stringer.
+func getVersion() string <span class="cov7" title="8">{
+        info, ok := debug.ReadBuildInfo()
+        if !ok </span><span class="cov0" title="0">{
+                return "(devel)"
+        }</span>
+        <span class="cov7" title="8">if info.Main.Version != "" &amp;&amp; info.Main.Version != "(devel)" </span><span class="cov0" title="0">{
+                return info.Main.Version
+        }</span>
+        <span class="cov7" title="8">return "(devel)"</span>
+}
+
+// formatSuiteDocs generates human-readable documentation for a single suite.
+func formatSuiteDocs(suite SuiteInfo) string <span class="cov7" title="9">{
+        var buf strings.Builder
+
+        fmt.Fprintf(&amp;buf, "// • %s (%s)\n", suite.Name, suite.SourceFile)
+
+        // Check if any tests have dependencies
+        hasDependencies := false
+        for _, test := range suite.Tests </span><span class="cov8" title="12">{
+                if len(test.DependsOn) &gt; 0 </span><span class="cov3" title="2">{
+                        hasDependencies = true
+                        break</span>
+                }
+        }
+
+        <span class="cov7" title="9">if !hasDependencies </span><span class="cov7" title="7">{
+                buf.WriteString("//   Dependencies: none\n")
+        }</span> else<span class="cov3" title="2"> {
+                buf.WriteString("//   Dependencies:\n")
+                // Only list tests that have dependencies
+                for _, test := range suite.Tests </span><span class="cov6" title="5">{
+                        if len(test.DependsOn) &gt; 0 </span><span class="cov4" title="3">{
+                                deps := strings.Join(test.DependsOn, ", ")
+                                line := fmt.Sprintf("//     %s: %s", test.Name, deps)
+                                buf.WriteString(wrapLine(line, 80, "//                            "))
+                                buf.WriteString("\n")
+                        }</span>
+                }
+        }
+
+        // Calculate and display execution order
+        <span class="cov7" title="9">order := calculateExecutionOrder(suite)
+        orderLine := "//   Order: " + order
+        buf.WriteString(wrapLine(orderLine, 80, "//          "))
+        buf.WriteString("\n")
+
+        return buf.String()</span>
+}
+
+// wrapLine wraps a line at maxLen characters, using the continuation prefix for subsequent lines.
+func wrapLine(line string, maxLen int, continuationPrefix string) string <span class="cov8" title="12">{
+        if len(line) &lt;= maxLen </span><span class="cov8" title="12">{
+                return line
+        }</span>
+
+        <span class="cov0" title="0">var result strings.Builder
+        remaining := line
+
+        for len(remaining) &gt; maxLen </span><span class="cov0" title="0">{
+                breakPoint := maxLen
+
+                // Find a good break point (space, comma, or arrow)
+                foundBreak := false
+                for i := breakPoint; i &gt; 0 &amp;&amp; i &lt; len(remaining); i-- </span><span class="cov0" title="0">{
+                        if remaining[i] == ' ' || remaining[i] == ',' </span><span class="cov0" title="0">{
+                                breakPoint = i
+                                if remaining[i] == ',' </span><span class="cov0" title="0">{
+                                        breakPoint++ // Include the comma on this line
+                                }</span>
+                                <span class="cov0" title="0">foundBreak = true
+                                break</span>
+                        }
+                }
+
+                <span class="cov0" title="0">if !foundBreak </span><span class="cov0" title="0">{
+                        // No good break point found, break at maxLen
+                        breakPoint = maxLen
+                }</span>
+
+                <span class="cov0" title="0">result.WriteString(remaining[:breakPoint])
+                result.WriteString("\n")
+                remaining = strings.TrimSpace(remaining[breakPoint:])
+
+                if len(remaining) &gt; 0 </span><span class="cov0" title="0">{
+                        result.WriteString(continuationPrefix)
+                }</span>
+        }
+
+        <span class="cov0" title="0">if len(remaining) &gt; 0 </span><span class="cov0" title="0">{
+                result.WriteString(remaining)
+        }</span>
+
+        <span class="cov0" title="0">return result.String()</span>
+}
+
+// calculateExecutionOrder determines the test execution order based on dependencies.
+// Returns a string representation using arrows (→) to show the sequence.
+func calculateExecutionOrder(suite SuiteInfo) string <span class="cov7" title="9">{
+        if len(suite.Tests) == 0 </span><span class="cov0" title="0">{
+                return ""
+        }</span>
+
+        // Build dependency map
+        <span class="cov7" title="9">deps := make(map[string][]string)
+        for _, test := range suite.Tests </span><span class="cov9" title="13">{
+                deps[test.Name] = test.DependsOn
+        }</span>
+
+        // Topological sort to get execution order
+        <span class="cov7" title="9">var order []string
+        visited := make(map[string]struct{})
+
+        var visit func(string)
+        visit = func(testName string) </span><span class="cov10" title="17">{
+                if _, exists := visited[testName]; exists </span><span class="cov5" title="4">{
+                        return
+                }</span>
+                <span class="cov9" title="13">visited[testName] = struct{}{}
+
+                // Visit dependencies first
+                for _, dep := range deps[testName] </span><span class="cov5" title="4">{
+                        visit(dep)
+                }</span>
+
+                <span class="cov9" title="13">order = append(order, testName)</span>
+        }
+
+        // Visit all tests
+        <span class="cov7" title="9">for _, test := range suite.Tests </span><span class="cov9" title="13">{
+                visit(test.Name)
+        }</span>
+
+        <span class="cov7" title="9">return strings.Join(order, " → ")</span>
+}
+
+// Generator handles code generation for test suites.
+// It encapsulates the template and configuration needed to generate
+// dependency configuration code for testify/depend test suites.
+type Generator struct {
+        tpl *template.Template
+        cfg *Config
+}
+
+// NewGenerator creates a new code generator with the given configuration.
+// The template is parsed at creation time and is safe for concurrent use.
+func NewGenerator(cfg *Config) *Generator <span class="cov9" title="14">{
+        // Register template helper functions
+        funcMap := template.FuncMap{
+                "version":   getVersion,
+                "suiteDocs": formatSuiteDocs,
+        }
+
+        tpl := template.Must(template.New("reg").Funcs(funcMap).Parse(`{{- range .BuildTags}}
+{{.}}
+{{end -}}
+// Code generated by testify/dependgen {{version}}. DO NOT EDIT.
+//
+{{range $i, $suite := .Suites -}}
+{{if $i}}//
+{{end}}{{suiteDocs $suite}}{{end}}
+package {{.Package}}
+
+import "github.com/srgg/testify/depend"
+{{range .Suites}}
+{{- $suite := . }}
+var {{.Name}}TestRegistry = map[string]func(any){
+{{- range .Tests }}
+        "{{.Name}}": func(s any) { s.(*{{$suite.Name}}).{{.Name}}() },
+{{- end }}
+}
+
+var {{.Name}}TestOrder = []string{
+{{- range .Tests }}
+        "{{.Name}}",
+{{- end }}
+}
+
+var {{.Name}}Dependencies = depend.Depends(func(s any) *depend.Dep {
+        dep := new(depend.Dep)
+{{- range .Tests }}
+{{- if .DependsOn }}
+        dep.On("{{.Name}}"{{range .DependsOn}}, "{{.}}"{{end}})
+{{- end }}
+{{- end }}
+        return dep
+})
+
+// GeneratedDependConfig returns the dependency configuration for {{.Name}}.
+// This method allows {{.Name}} to be used with depend.RunSuite(t, suite).
+// DO NOT implement this method manually - it is auto-generated.
+func (s *{{.Name}}) GeneratedDependConfig() *depend.SuiteConfig {
+        return &amp;depend.SuiteConfig{
+                Registry: {{.Name}}TestRegistry,
+                Order:    {{.Name}}TestOrder,
+                Deps:     {{.Name}}Dependencies,
+        }
+}
+{{end}}`))
+
+        return &amp;Generator{
+                tpl: tpl,
+                cfg: cfg,
+        }
+}</span>
+
+// Generate generates code files for all specified suites.
+// Groups suites by source file and generates one file per source file.
+// Returns an error if file generation fails.
+func (g *Generator) Generate(suitesToGenerate []SuiteInfo) error <span class="cov6" title="6">{
+        verbosef(g.cfg, fmt.Sprintf("Generating code for %d suite(s)...", len(suitesToGenerate)))
+
+        // Group suites by source file
+        suitesByFile := make(map[string][]SuiteInfo)
+        for _, suite := range suitesToGenerate </span><span class="cov7" title="9">{
+                // Skip suites with no tests (handle empty suites)
+                skip, err := g.handleEmptyTestSuite(suite)
+                if err != nil </span><span class="cov3" title="2">{
+                        return err
+                }</span>
+                <span class="cov7" title="7">if skip </span><span class="cov4" title="3">{
+                        continue</span>
+                }
+
+                <span class="cov5" title="4">suitesByFile[suite.SourceFile] = append(suitesByFile[suite.SourceFile], suite)</span>
+        }
+
+        <span class="cov5" title="4">if len(suitesByFile) == 0 </span><span class="cov1" title="1">{
+                return fmt.Errorf("no files generated - no test methods found in any suite")
+        }</span>
+
+        // Generate one file per source file
+        <span class="cov4" title="3">for sourceFile, suites := range suitesByFile </span><span class="cov5" title="4">{
+                if err := g.generateFile(sourceFile, suites); err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("failed to generate code for %s: %w", sourceFile, err)
+                }</span>
+        }
+
+        <span class="cov4" title="3">return nil</span>
+}
+
+// generateFile generates the code file for suites from a single source file.
+// All suites from the same source file are written to one generated file.
+// Uses atomic write pattern to prevent partial file corruption if interrupted.
+func (g *Generator) generateFile(sourceFile string, suites []SuiteInfo) error <span class="cov7" title="8">{
+        if len(suites) == 0 </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+
+        // All suites from the same file have the same package and build tags
+        <span class="cov7" title="8">packageName := suites[0].Package
+        buildTags := suites[0].BuildTags
+
+        var buf bytes.Buffer
+        if err := g.tpl.Execute(&amp;buf, map[string]any{
+                "Package":   packageName,
+                "BuildTags": buildTags,
+                "Suites":    suites,
+        }); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        // Generate filename based on a source file: runtime_test.go → runtime_depend_test.go
+        // This creates a clear 1:1 mapping between source and generated files
+        <span class="cov7" title="8">baseName := strings.TrimSuffix(sourceFile, "_test.go")
+        filename := baseName + "_depend_test.go"
+        output := filepath.Join(g.cfg.WorkingDir, filename)
+
+        // Count total tests across all suites
+        totalTests := 0
+        for _, suite := range suites </span><span class="cov7" title="9">{
+                totalTests += len(suite.Tests)
+        }</span>
+
+        // Use atomic write to prevent partial file corruption
+        <span class="cov7" title="8">if err := atomicWriteFile(output, buf.Bytes(), 0666); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to write %s: %w", output, err)
+        }</span>
+
+        <span class="cov7" title="8">verbosef(g.cfg, fmt.Sprintf("Generated: %s (%d suite(s), %d tests)", output, len(suites), totalTests))
+        return nil</span>
+}
+
+// handleEmptyTestSuite handles the case where a suite has no test methods.
+// Returns true if the suite should be skipped, or an error if it's a fatal condition.
+func (g *Generator) handleEmptyTestSuite(suite SuiteInfo) (bool, error) <span class="cov9" title="13">{
+        if len(suite.Tests) &gt; 0 </span><span class="cov6" title="5">{
+                return false, nil
+        }</span>
+
+        <span class="cov7" title="8">if g.cfg.AutoDetectMode || g.cfg.TargetSuite != "" </span><span class="cov5" title="4">{
+                return false, fmt.Errorf("no test methods found for suite %s", suite.Name)
+        }</span>
+
+        <span class="cov5" title="4">verbosef(g.cfg, fmt.Sprintf("Warning: No test methods found for suite %s, skipping", suite.Name))
+        return true, nil</span>
+}
+
+// atomicWriteFile writes data to a file atomically by writing to a temporary file
+// and then renaming it. This prevents partial file corruption if the process is
+// interrupted during writing.
+//
+// On POSIX systems (Linux, macOS), os.Rename() is atomic when the source and destination
+// are in the same directory. On Windows, if the destination file exists, we remove it
+// first, which creates a small race window but is the best we can do with Go's standard
+// library without platform-specific code.
+func atomicWriteFile(path string, data []byte, perm os.FileMode) error <span class="cov9" title="14">{
+        dir := filepath.Dir(path)
+
+        // Create temporary file in the same directory (required for atomic rename on POSIX)
+        tmpFile, err := os.CreateTemp(dir, ".dependgen-*.tmp")
+        if err != nil </span><span class="cov1" title="1">{
+                return fmt.Errorf("failed to create temp file: %w", err)
+        }</span>
+        <span class="cov9" title="13">tmpPath := tmpFile.Name()
+
+        // Ensure cleanup on error
+        succeeded := false
+        defer func() </span><span class="cov9" title="13">{
+                if !succeeded </span><span class="cov0" title="0">{
+                        tmpFile.Close()
+                        os.Remove(tmpPath)
+                }</span>
+        }()
+
+        // Write data to temporary file
+        <span class="cov9" title="13">if _, err := tmpFile.Write(data); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to write to temp file: %w", err)
+        }</span>
+
+        // Close the file before renaming (required on Windows)
+        <span class="cov9" title="13">if err := tmpFile.Close(); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to close temp file: %w", err)
+        }</span>
+
+        // Set permissions on the temporary file
+        <span class="cov9" title="13">if err := os.Chmod(tmpPath, perm); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to set permissions: %w", err)
+        }</span>
+
+        // On Windows, os.Rename fails if the destination exists, so remove it first.
+        // This creates a small race window on Windows, but it is unavoidable without
+        // platform-specific code. On POSIX systems, Rename atomically replaces.
+        <span class="cov9" title="13">if _, err := os.Stat(path); err == nil </span><span class="cov1" title="1">{
+                // File exists - on Windows, we need to remove it first
+                if err := os.Remove(path); err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("failed to remove existing file: %w", err)
+                }</span>
+        }
+
+        // Rename a temp file to the final destination (atomic on POSIX)
+        <span class="cov9" title="13">if err := os.Rename(tmpPath, path); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to rename temp file: %w", err)
+        }</span>
+
+        <span class="cov9" title="13">succeeded = true
+        return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">// Package documentation is in doc.go
+package main
+
+import (
+        "fmt"
+        "log"
+        "os"
+)
+
+// main executes the code generation workflow.
+// It parses configuration, scans files, validates dependencies, and generates code.
+func main() <span class="cov0" title="0">{
+        // Parse configuration
+        cfg, err := parseConfig()
+        if err != nil </span><span class="cov0" title="0">{
+                fatalf("%v", err)
+        }</span>
+
+        <span class="cov0" title="0">verbosef(cfg, fmt.Sprintf(`Configuration:
+  Working directory: %s
+  Target suite: %s
+  Auto-detect mode: %v
+  Scanning %d file(s)...`, cfg.WorkingDir, cfg.TargetSuite, cfg.AutoDetectMode, len(cfg.FilesToScan)))
+
+        // Scan files and discover suites
+        scanner := NewSuiteScanner(cfg)
+        suiteInfo, err := scanner.Scan()
+        if err != nil </span><span class="cov0" title="0">{
+                fatalf("%v", err)
+        }</span>
+
+        // Determine which suites to generate
+        <span class="cov0" title="0">selector := NewSuiteSelector(cfg)
+        suitesToGenerate, err := selector.Select(suiteInfo)
+        if err != nil </span><span class="cov0" title="0">{
+                fatalf("%v", err)
+        }</span>
+
+        // Validate dependencies
+        <span class="cov0" title="0">validator := NewDependencyValidator(cfg)
+        err = validator.Validate(suitesToGenerate)
+        if err != nil </span><span class="cov0" title="0">{
+                fatalf("%v", err)
+        }</span>
+
+        // Create generator and generate code files
+        <span class="cov0" title="0">generator := NewGenerator(cfg)
+        err = generator.Generate(suitesToGenerate)
+        if err != nil </span><span class="cov0" title="0">{
+                fatalf("%v", err)
+        }</span>
+}
+
+// verbosef prints messages if verbose mode is enabled.
+// It accepts multiple format strings and their arguments.
+func verbosef(cfg *Config, messages ...string) <span class="cov10" title="26">{
+        if cfg.Verbose </span><span class="cov0" title="0">{
+                for _, msg := range messages </span><span class="cov0" title="0">{
+                        log.Println(msg)
+                }</span>
+        }
+}
+
+// fatalf prints an error message to stderr and exits with code 1.
+// It follows the pattern used by standard Go tools (gofmt, go vet, etc).
+func fatalf(format string, args ...any) <span class="cov0" title="0">{
+        fmt.Fprintf(os.Stderr, "dependgen: "+format+"\n", args...)
+        os.Exit(1)
+}</span>
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package main
+
+import (
+        "fmt"
+        "go/ast"
+        "go/parser"
+        "go/token"
+        "path/filepath"
+        "sort"
+        "strings"
+)
+
+// TestMethodInfo represents information about a test method for code generation.
+type TestMethodInfo struct {
+        Name      string   // Test method name (e.g., "TestFoo")
+        DependsOn []string // List of test names this test depends on
+}
+
+// SuiteInfo holds information about a discovered test suite.
+type SuiteInfo struct {
+        Name       string           // Suite name (e.g., "TestifyLifecycleSuite")
+        Package    string           // Package name (e.g., "depend")
+        Tests      []TestMethodInfo // Test methods in this suite
+        SourceFile string           // Source file where suite was defined (e.g., "runtime_test.go")
+        BuildTags  []string         // Build tags from source file (e.g., ["//go:build test", "// +build test"])
+}
+
+// suiteCollector collects suite information during scanning.
+// It encapsulates the logic for tracking suites and their test methods.
+type suiteCollector struct {
+        suites           map[string]SuiteInfo
+        srcFileBuildTags map[string][]string // sourceFile -&gt; buildTags
+}
+
+// newSuiteCollector creates a new suite collector.
+func newSuiteCollector() *suiteCollector <span class="cov4" title="14">{
+        return &amp;suiteCollector{
+                suites:           make(map[string]SuiteInfo),
+                srcFileBuildTags: make(map[string][]string),
+        }
+}</span>
+
+// addSuiteName registers a suite name.
+func (c *suiteCollector) addSuiteName(name string) <span class="cov4" title="13">{
+        if _, exists := c.suites[name]; !exists </span><span class="cov3" title="5">{
+                c.suites[name] = SuiteInfo{
+                        Name: name,
+                }
+        }</span>
+}
+
+// setBuildTags stores build tags for a source file.
+func (c *suiteCollector) setBuildTags(sourceFile string, buildTags []string) <span class="cov3" title="5">{
+        c.srcFileBuildTags[sourceFile] = buildTags
+}</span>
+
+// addTest adds a test method to a suite.
+// If the suite doesn't have metadata set, it sets them.
+func (c *suiteCollector) addTest(suiteName, packageName, sourceFile string, test TestMethodInfo) <span class="cov3" title="8">{
+        info := c.suites[suiteName]
+        if info.Name == "" </span><span class="cov0" title="0">{
+                info.Name = suiteName
+        }</span>
+        <span class="cov3" title="8">if info.Package == "" </span><span class="cov3" title="5">{
+                info.Package = packageName
+        }</span>
+        <span class="cov3" title="8">if info.SourceFile == "" </span><span class="cov3" title="5">{
+                info.SourceFile = sourceFile
+        }</span>
+        // Set build tags from the map if not already set
+        <span class="cov3" title="8">if info.BuildTags == nil </span><span class="cov3" title="8">{
+                info.BuildTags = c.srcFileBuildTags[sourceFile]
+        }</span>
+        <span class="cov3" title="8">info.Tests = append(info.Tests, test)
+        c.suites[suiteName] = info</span>
+}
+
+// suiteNames returns a map of all collected suite names.
+func (c *suiteCollector) suiteNames() map[string]struct{} <span class="cov0" title="0">{
+        names := make(map[string]struct{}, len(c.suites))
+        for name := range c.suites </span><span class="cov0" title="0">{
+                names[name] = struct{}{}
+        }</span>
+        <span class="cov0" title="0">return names</span>
+}
+
+// result returns the final collected suite information as a sorted slice.
+func (c *suiteCollector) result() []SuiteInfo <span class="cov3" title="5">{
+        suiteList := make([]SuiteInfo, 0, len(c.suites))
+        for _, info := range c.suites </span><span class="cov3" title="5">{
+                suiteList = append(suiteList, info)
+        }</span>
+        // Sort by name for consistent ordering
+        <span class="cov3" title="5">sort.Slice(suiteList, func(i, j int) bool </span><span class="cov1" title="1">{
+                return suiteList[i].Name &lt; suiteList[j].Name
+        }</span>)
+        <span class="cov3" title="5">return suiteList</span>
+}
+
+// SuiteScanner handles scanning and discovering test suites from Go source files.
+// It performs AST analysis to find suite types and their test methods.
+type SuiteScanner struct {
+        cfg       *Config
+        fset      *token.FileSet
+        collector *suiteCollector
+}
+
+// NewSuiteScanner creates a new suite scanner with the given configuration.
+func NewSuiteScanner(cfg *Config) *SuiteScanner <span class="cov4" title="14">{
+        return &amp;SuiteScanner{
+                cfg:       cfg,
+                fset:      token.NewFileSet(),
+                collector: newSuiteCollector(),
+        }
+}</span>
+
+// Scan parses test files to discover suites and their test methods.
+// Returns suite information (with source file tracking), and any error encountered.
+func (s *SuiteScanner) Scan() ([]SuiteInfo, error) <span class="cov3" title="7">{
+        for _, file := range s.cfg.FilesToScan </span><span class="cov3" title="8">{
+                f, err := parser.ParseFile(s.fset, file, nil, parser.ParseComments)
+                if err != nil </span><span class="cov1" title="1">{
+                        return nil, fmt.Errorf("failed to parse %s: %w", file, err)
+                }</span>
+
+                // Extract just the filename (e.g., "/path/to/runtime_test.go" → "runtime_test.go")
+                <span class="cov3" title="7">sourceFile := filepath.Base(file)
+
+                ok, err := s.processFile(f, sourceFile)
+                if err != nil </span><span class="cov1" title="1">{
+                        return nil, err
+                }</span>
+                <span class="cov3" title="6">if !ok </span><span class="cov1" title="1">{
+                        continue</span>
+                }
+        }
+
+        <span class="cov3" title="5">s.logDiscoveredSuites()
+        return s.collector.result(), nil</span>
+}
+
+// processFile processes a single AST file to find suites and test methods.
+// Returns false if the file should be skipped entirely, or an error if processing fails.
+func (s *SuiteScanner) processFile(f *ast.File, sourceFile string) (bool, error) <span class="cov3" title="7">{
+        fileUsesRunSuite := s.usesRunSuite(f)
+
+        if s.cfg.AutoDetectMode &amp;&amp; !fileUsesRunSuite </span><span class="cov1" title="1">{
+                return false, fmt.Errorf("file %s does not use depend.RunSuite\n\n"+
+                        "Remove the //go:generate directive or add depend.RunSuite usage", s.cfg.GOFile)
+        }</span>
+
+        <span class="cov3" title="6">if !fileUsesRunSuite </span><span class="cov1" title="1">{
+                return false, nil
+        }</span>
+
+        // Extract package name and build tags from the AST file
+        <span class="cov3" title="5">packageName := f.Name.Name
+        buildTags := extractBuildTags(f)
+
+        // Store build tags for this source file
+        s.collector.setBuildTags(sourceFile, buildTags)
+
+        // Single-pass AST traversal: process both type declarations and method declarations in one iteration
+        for _, decl := range f.Decls </span><span class="cov5" title="28">{
+                s.processDeclaration(decl, packageName, sourceFile)
+        }</span>
+
+        <span class="cov3" title="5">return true, nil</span>
+}
+
+// processDeclaration handles both type declarations and method declarations in a single pass.
+// This is more efficient than iterating over declarations twice (O(n) instead of O(2n)).
+func (s *SuiteScanner) processDeclaration(decl ast.Decl, packageName, sourceFile string) <span class="cov5" title="28">{
+        switch d := decl.(type) </span>{
+        case *ast.GenDecl:<span class="cov4" title="15">
+                if d.Tok == token.TYPE </span><span class="cov3" title="5">{
+                        s.processSuiteTypes(d)
+                }</span>
+        case *ast.FuncDecl:<span class="cov4" title="13">
+                s.processTestMethods(d, packageName, sourceFile)</span>
+        }
+}
+
+// processSuiteTypes finds struct types that embed suite.Suite.
+func (s *SuiteScanner) processSuiteTypes(genDecl *ast.GenDecl) <span class="cov3" title="5">{
+        for _, spec := range genDecl.Specs </span><span class="cov3" title="5">{
+                typeSpec, ok := spec.(*ast.TypeSpec)
+                if !ok </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+                <span class="cov3" title="5">structType, ok := typeSpec.Type.(*ast.StructType)
+                if !ok </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+
+                <span class="cov3" title="5">if s.embedsSuiteSuite(structType) </span><span class="cov3" title="5">{
+                        s.collector.addSuiteName(typeSpec.Name.Name)
+                }</span>
+        }
+}
+
+// embedsSuiteSuite checks if a struct type embeds suite.Suite.
+func (s *SuiteScanner) embedsSuiteSuite(structType *ast.StructType) bool <span class="cov3" title="5">{
+        for _, field := range structType.Fields.List </span><span class="cov3" title="5">{
+                if len(field.Names) &gt; 0 </span><span class="cov0" title="0">{
+                        continue</span> // Skip named fields
+                }
+                <span class="cov3" title="5">if selector, ok := field.Type.(*ast.SelectorExpr); ok </span><span class="cov3" title="5">{
+                        if ident, ok := selector.X.(*ast.Ident); ok </span><span class="cov3" title="5">{
+                                if ident.Name == "suite" &amp;&amp; selector.Sel.Name == "Suite" </span><span class="cov3" title="5">{
+                                        return true
+                                }</span>
+                        }
+                }
+        }
+        <span class="cov0" title="0">return false</span>
+}
+
+// processTestMethods finds test methods on suite types.
+func (s *SuiteScanner) processTestMethods(fn *ast.FuncDecl, packageName, sourceFile string) <span class="cov4" title="13">{
+        if fn.Recv == nil || len(fn.Recv.List) != 1 </span><span class="cov3" title="5">{
+                return
+        }</span>
+
+        <span class="cov3" title="8">suiteName := s.extractReceiverType(fn.Recv.List[0])
+        if suiteName == "" </span><span class="cov0" title="0">{
+                return
+        }</span>
+
+        // Filter by target suite if specified
+        <span class="cov3" title="8">if s.cfg.TargetSuite != "" &amp;&amp; suiteName != s.cfg.TargetSuite </span><span class="cov0" title="0">{
+                return
+        }</span>
+
+        <span class="cov3" title="8">s.collector.addSuiteName(suiteName)
+
+        if strings.HasPrefix(fn.Name.Name, "Test") </span><span class="cov3" title="8">{
+                test := TestMethodInfo{
+                        Name:      fn.Name.Name,
+                        DependsOn: s.extractDependencies(fn.Doc),
+                }
+                s.collector.addTest(suiteName, packageName, sourceFile, test)
+        }</span>
+}
+
+// extractReceiverType extracts the type name from a receiver field (e.g., *SuiteName -&gt; SuiteName).
+func (s *SuiteScanner) extractReceiverType(recv *ast.Field) string <span class="cov3" title="8">{
+        star, ok := recv.Type.(*ast.StarExpr)
+        if !ok </span><span class="cov0" title="0">{
+                return ""
+        }</span>
+        <span class="cov3" title="8">ident, ok := star.X.(*ast.Ident)
+        if !ok </span><span class="cov0" title="0">{
+                return ""
+        }</span>
+        <span class="cov3" title="8">return ident.Name</span>
+}
+
+// extractDependencies parses @dependsOn comments from function documentation.
+func (s *SuiteScanner) extractDependencies(doc *ast.CommentGroup) []string <span class="cov3" title="8">{
+        var dependsOn []string
+        if doc != nil </span><span class="cov1" title="2">{
+                for _, comment := range doc.List </span><span class="cov1" title="2">{
+                        deps := parseDependsOnComment(comment.Text)
+                        dependsOn = append(dependsOn, deps...)
+                }</span>
+        }
+        <span class="cov3" title="8">return dependsOn</span>
+}
+
+// usesRunSuite checks if a file contains a call to depend.RunSuite.
+// Returns true if the file uses depend.RunSuite, false otherwise.
+func (s *SuiteScanner) usesRunSuite(f *ast.File) bool <span class="cov4" title="14">{
+        uses := false
+        ast.Inspect(f, func(n ast.Node) bool </span><span class="cov10" title="825">{
+                call, ok := n.(*ast.CallExpr)
+                if !ok </span><span class="cov9" title="812">{
+                        return true
+                }</span>
+                // Look for depend.RunSuite
+                <span class="cov4" title="13">if sel, ok := call.Fun.(*ast.SelectorExpr); ok </span><span class="cov4" title="10">{
+                        if sel.Sel.Name == "RunSuite" </span><span class="cov3" title="9">{
+                                if ident, ok := sel.X.(*ast.Ident); ok </span><span class="cov3" title="9">{
+                                        if ident.Name == "depend" </span><span class="cov3" title="7">{
+                                                uses = true
+                                                return false
+                                        }</span>
+                                }
+                        }
+                }
+                <span class="cov3" title="6">return true</span>
+        })
+        <span class="cov4" title="14">return uses</span>
+}
+
+// logDiscoveredSuites logs discovered suites in verbose mode.
+func (s *SuiteScanner) logDiscoveredSuites() <span class="cov3" title="5">{
+        if !s.cfg.Verbose </span><span class="cov3" title="5">{
+                return
+        }</span>
+        <span class="cov0" title="0">suiteNames := s.collector.suiteNames()
+        suiteList := make([]string, 0, len(suiteNames))
+        for name := range suiteNames </span><span class="cov0" title="0">{
+                suiteList = append(suiteList, name)
+        }</span>
+        <span class="cov0" title="0">sort.Strings(suiteList)
+        verbosef(s.cfg, fmt.Sprintf("Discovered %d suite(s): %v", len(suiteNames), suiteList))</span>
+}
+
+// parseDependsOnComment extracts dependency names from a @dependsOn comment.
+// It handles comma-separated lists and filters out empty entries.
+//
+// Examples:
+//   - "// @dependsOn TestA" → ["TestA"]
+//   - "// @dependsOn TestA, TestB" → ["TestA", "TestB"]
+//   - "// @dependsOn TestA,TestB" → ["TestA", "TestB"] (empty entries filtered)
+func parseDependsOnComment(commentText string) []string <span class="cov4" title="11">{
+        var deps []string
+        text := strings.TrimSpace(strings.TrimPrefix(commentText, "//"))
+        if strings.HasPrefix(text, "@dependsOn") </span><span class="cov4" title="10">{
+                depList := strings.TrimSpace(strings.TrimPrefix(text, "@dependsOn"))
+                // Split by comma for multiple dependencies
+                for _, dep := range strings.Split(depList, ",") </span><span class="cov5" title="24">{
+                        dep = strings.TrimSpace(dep)
+                        if dep != "" </span><span class="cov4" title="18">{
+                                deps = append(deps, dep)
+                        }</span>
+                }
+        }
+        <span class="cov4" title="11">return deps</span>
+}
+
+// extractBuildTags extracts build constraint comments from an AST file.
+// It looks for //go:build and // +build directives at the top of the file.
+// These comments appear before the package declaration and must be preserved
+// in generated files to maintain build constraints.
+//
+// Returns a slice of complete comment lines including the "//" prefix.
+// Example output: ["//go:build test", "// +build test"]
+func extractBuildTags(f *ast.File) []string <span class="cov3" title="5">{
+        var buildTags []string
+
+        // Build tags can appear in any comment group before the package declaration.
+        // Scan all comment groups that appear before the package keyword.
+        for _, commentGroup := range f.Comments </span><span class="cov1" title="1">{
+                // Stop if we've reached comments after the package declaration
+                if commentGroup.Pos() &gt;= f.Package </span><span class="cov1" title="1">{
+                        break</span>
+                }
+
+                // Check each comment in the group for build tags
+                <span class="cov0" title="0">for _, comment := range commentGroup.List </span><span class="cov0" title="0">{
+                        text := comment.Text
+                        // Look for build constraint comments
+                        if strings.HasPrefix(text, "//go:build") || strings.HasPrefix(text, "// +build") </span><span class="cov0" title="0">{
+                                buildTags = append(buildTags, text)
+                        }</span>
+                }
+        }
+
+        <span class="cov3" title="5">return buildTags</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package main
+
+import (
+        "fmt"
+)
+
+// SuiteSelector handles suite selection based on configuration mode.
+// It determines which test suites to generate code for based on explicit targets,
+// auto-detection, or multi-suite mode.
+type SuiteSelector struct {
+        cfg *Config
+}
+
+// NewSuiteSelector creates a new suite selector with the given configuration.
+func NewSuiteSelector(cfg *Config) *SuiteSelector <span class="cov10" title="11">{
+        return &amp;SuiteSelector{cfg: cfg}
+}</span>
+
+// Select determines which suites to generate based on the configuration mode.
+// Returns the selected suite information and any error encountered.
+func (s *SuiteSelector) Select(suiteInfo []SuiteInfo) ([]SuiteInfo, error) <span class="cov8" title="7">{
+        if s.cfg.TargetSuite != "" </span><span class="cov1" title="1">{
+                // Linear search for the target suite
+                for _, info := range suiteInfo </span><span class="cov1" title="1">{
+                        if info.Name == s.cfg.TargetSuite </span><span class="cov1" title="1">{
+                                return []SuiteInfo{info}, nil
+                        }</span>
+                }
+                <span class="cov0" title="0">return nil, fmt.Errorf("suite %s not found", s.cfg.TargetSuite)</span>
+        }
+
+        <span class="cov7" title="6">if s.cfg.AutoDetectMode </span><span class="cov5" title="3">{
+                return s.selectAutoDetect(suiteInfo)
+        }</span>
+
+        <span class="cov5" title="3">if len(suiteInfo) == 0 </span><span class="cov1" title="1">{
+                return nil, fmt.Errorf("no test suites found that use depend.RunSuite")
+        }</span>
+        <span class="cov3" title="2">return suiteInfo, nil</span>
+}
+
+// selectAutoDetect handles suite selection in auto-detect mode.
+// Returns the selected suite or an error if selection fails.
+func (s *SuiteSelector) selectAutoDetect(suiteList []SuiteInfo) ([]SuiteInfo, error) <span class="cov8" title="7">{
+        if len(suiteList) == 0 </span><span class="cov3" title="2">{
+                return nil, fmt.Errorf("no test suite found in %s\n\n"+
+                        "A test suite must be a struct that embeds suite.Suite", s.cfg.GOFile)
+        }</span>
+        <span class="cov7" title="5">if len(suiteList) &gt; 1 </span><span class="cov5" title="3">{
+                names := make([]string, len(suiteList))
+                for i, info := range suiteList </span><span class="cov8" title="7">{
+                        names[i] = info.Name
+                }</span>
+                <span class="cov5" title="3">return nil, fmt.Errorf("multiple test suites found in %s: %v\n\n"+
+                        "Specify which suite to generate:\n"+
+                        "  //go:generate go run github.com/srgg/testify/depend/cmd/dependgen %s",
+                        s.cfg.GOFile, names, names[0])</span>
+        }
+        <span class="cov3" title="2">return suiteList, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package main
+
+import (
+        "fmt"
+        "strings"
+)
+
+// DependencyValidator handles validation of test method dependencies.
+// It checks for invalid dependencies, circular dependencies, and other dependency-related issues.
+type DependencyValidator struct {
+        cfg *Config
+}
+
+// NewDependencyValidator creates a new dependency validator.
+func NewDependencyValidator(cfg *Config) *DependencyValidator <span class="cov8" title="18">{
+        return &amp;DependencyValidator{cfg: cfg}
+}</span>
+
+// Validate validates dependencies for all suites to be generated.
+// Returns an error if validation fails for any suite.
+func (v *DependencyValidator) Validate(suitesToGenerate []SuiteInfo) error <span class="cov6" title="8">{
+        verbosef(v.cfg, fmt.Sprintf("Validating dependencies for %d suite(s)...", len(suitesToGenerate)))
+
+        for _, suite := range suitesToGenerate </span><span class="cov6" title="11">{
+                if len(suite.Tests) == 0 </span><span class="cov1" title="1">{
+                        continue</span>
+                }
+
+                <span class="cov6" title="10">if err := v.validateSuite(suite.Name, suite.Tests); err != nil </span><span class="cov5" title="6">{
+                        return fmt.Errorf("dependency validation failed for suite %s:\n\n%w", suite.Name, err)
+                }</span>
+        }
+        <span class="cov2" title="2">return nil</span>
+}
+
+// validateSuite validates dependencies for a single suite.
+func (v *DependencyValidator) validateSuite(_ string, tests []TestMethodInfo) error <span class="cov6" title="10">{
+        testNames := v.buildTestNameSet(tests)
+        var errors []string
+
+        for _, test := range tests </span><span class="cov8" title="21">{
+                for _, dep := range test.DependsOn </span><span class="cov7" title="16">{
+                        if dep == test.Name </span><span class="cov3" title="3">{
+                                errors = append(errors, fmt.Sprintf("Invalid dependency in %s: test cannot depend on itself", test.Name))
+                                continue</span>
+                        }
+                        <span class="cov7" title="13">if _, exists := testNames[dep]; !exists </span><span class="cov4" title="4">{
+                                errors = append(errors, fmt.Sprintf("Invalid dependency in %s: %s does not exist", test.Name, dep))
+                        }</span>
+                }
+        }
+
+        <span class="cov6" title="10">if circularPath := v.detectCircularDependencies(tests); circularPath != nil </span><span class="cov4" title="4">{
+                errors = append(errors, fmt.Sprintf("Circular dependency detected: %s", v.formatCircularPath(circularPath)))
+        }</span>
+
+        <span class="cov6" title="10">if len(errors) &gt; 0 </span><span class="cov5" title="6">{
+                return fmt.Errorf("%s", strings.Join(errors, "\n"))
+        }</span>
+        <span class="cov4" title="4">return nil</span>
+}
+
+// buildTestNameSet creates a set of test names for quick lookup.
+func (v *DependencyValidator) buildTestNameSet(tests []TestMethodInfo) map[string]struct{} <span class="cov6" title="10">{
+        testNames := make(map[string]struct{})
+        for _, test := range tests </span><span class="cov8" title="21">{
+                testNames[test.Name] = struct{}{}
+        }</span>
+        <span class="cov6" title="10">return testNames</span>
+}
+
+// detectCircularDependencies uses DFS to detect cycles in the dependency graph.
+// Returns the cycle path if found, nil otherwise.
+//
+// The cycle path shows the complete cycle, e.g., ["TestA", "TestB", "TestC", "TestA"]
+// indicates TestA → TestB → TestC → TestA.
+func (v *DependencyValidator) detectCircularDependencies(tests []TestMethodInfo) []string <span class="cov7" title="16">{
+        // Build adjacency list
+        graph := make(map[string][]string)
+
+        for _, test := range tests </span><span class="cov10" title="39">{
+                graph[test.Name] = test.DependsOn
+        }</span>
+
+        // Track visited nodes and recursion stack
+        <span class="cov7" title="16">visited := make(map[string]bool)
+        recStack := make(map[string]bool)
+        parent := make(map[string]string)
+
+        // DFS helper function
+        var dfs func(node string) []string
+        dfs = func(node string) []string </span><span class="cov9" title="36">{
+                visited[node] = true
+                recStack[node] = true
+
+                for _, dep := range graph[node] </span><span class="cov9" title="28">{
+                        if !visited[dep] </span><span class="cov6" title="11">{
+                                parent[dep] = node
+                                if cycle := dfs(dep); cycle != nil </span><span class="cov6" title="8">{
+                                        return cycle
+                                }</span>
+                        } else<span class="cov7" title="17"> if recStack[dep] </span><span class="cov6" title="8">{
+                                // Found a cycle - build the path from dep to node by tracing back
+                                var path []string
+                                current := node
+                                for current != dep </span><span class="cov6" title="8">{
+                                        path = append([]string{current}, path...) // Prepend
+                                        current = parent[current]
+                                }</span>
+                                // Now path goes from node back to dep, but we want dep → ... → node → dep
+                                <span class="cov6" title="8">cycle := append([]string{dep}, path...)
+                                cycle = append(cycle, dep) // Complete the cycle
+                                return cycle</span>
+                        }
+                }
+
+                <span class="cov8" title="20">recStack[node] = false
+                return nil</span>
+        }
+
+        // Check each node
+        <span class="cov7" title="16">for _, test := range tests </span><span class="cov9" title="26">{
+                if !visited[test.Name] </span><span class="cov8" title="25">{
+                        if cycle := dfs(test.Name); cycle != nil </span><span class="cov6" title="8">{
+                                return cycle
+                        }</span>
+                }
+        }
+
+        <span class="cov6" title="8">return nil</span>
+}
+
+// formatCircularPath formats a circular dependency path for error messages.
+// Example: ["TestA", "TestB", "TestA"] → "TestA → TestB → TestA"
+func (v *DependencyValidator) formatCircularPath(path []string) string <span class="cov6" title="8">{
+        return strings.Join(path, " → ")
+}</span>
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package depend
+
+// Dep represents test method dependencies.
+// Maps child test names to their required parent tests.
+type Dep struct {
+        Deps map[string][]string
+}
+
+// Depends constructs a Dep by invoking fn.
+// Used by generated code to declare test dependencies.
+func Depends(fn func(any) *Dep) *Dep <span class="cov1" title="1">{
+        return fn(nil)
+}</span>
+
+// On declares that the child depends on the parents.
+// Child test runs only if all parents pass.
+// Returns self for chaining.
+func (d *Dep) On(child string, parents ...string) *Dep <span class="cov10" title="2">{
+        if d.Deps == nil </span><span class="cov1" title="1">{
+                d.Deps = map[string][]string{}
+        }</span>
+        <span class="cov10" title="2">d.Deps[child] = parents
+        return d</span>
+}
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">package depend
+
+import (
+        "fmt"
+        "reflect"
+        "runtime/debug"
+        "testing"
+
+        "github.com/stretchr/testify/suite"
+)
+
+// TestStatus represents the execution status of a test or suite.
+type TestStatus int
+
+const (
+        // TestNotRun indicates the test has not been executed yet.
+        TestNotRun TestStatus = iota
+        // TestPassed indicates the test executed successfully.
+        TestPassed
+        // TestFailed indicates the test executed but failed.
+        TestFailed
+        // TestSkipped indicates the test was skipped (usually due to dependency failure).
+        TestSkipped
+)
+
+// String returns a human-readable representation of the test status.
+func (s TestStatus) String() string <span class="cov0" title="0">{
+        switch s </span>{
+        case TestNotRun:<span class="cov0" title="0">
+                return "NotRun"</span>
+        case TestPassed:<span class="cov0" title="0">
+                return "Passed"</span>
+        case TestFailed:<span class="cov0" title="0">
+                return "Failed"</span>
+        case TestSkipped:<span class="cov0" title="0">
+                return "Skipped"</span>
+        default:<span class="cov0" title="0">
+                return "Unknown"</span>
+        }
+}
+
+// TestResult represents the result of a single test.
+type TestResult struct {
+        Name   string     // Test name (e.g., "TestLogin")
+        Status TestStatus // Execution status
+}
+
+// SuiteResult represents the complete result of a test suite.
+type SuiteResult struct {
+        SuiteName string                 // Suite name (e.g., "AuthSuite")
+        Status    TestStatus             // Overall suite status
+        Tests     map[string]*TestResult // Top-level test results
+}
+
+// TestingT extends testing.TB with the Run method.
+// This interface allows accepting both *testing.T (used in production) and test doubles
+// (like SpyT in runtime_test.go) that need to intercept test execution for verification.
+// testing.TB doesn't include Run(), but we need it to create subtests for each test in the suite.
+type TestingT interface {
+        testing.TB
+        Run(name string, f func(t *testing.T)) bool
+}
+
+// SuiteConfig packages metadata for running test suites with dependencies.
+// Registry maps test names to their functions.
+// Order defines an execution sequence.
+// Deps contains parent-child dependency relationships.
+type SuiteConfig struct {
+        Registry map[string]func(any)
+        Order    []string
+        Deps     *Dep
+}
+
+// Configurable must be implemented by test suites using dependency management.
+// GeneratedDependConfig returns suite-specific configuration produced by code generation.
+type Configurable interface {
+        suite.TestingSuite
+        GeneratedDependConfig() *SuiteConfig
+}
+
+// recoverAndFailOnPanic recovers from panics in test lifecycle methods and fails the test.
+// This matches the behavior of testify/suite to ensure panics are properly reported.
+func recoverAndFailOnPanic(t TestingT) <span class="cov4" title="2">{
+        t.Helper()
+        if r := recover(); r != nil </span><span class="cov0" title="0">{
+                t.Errorf("test panicked: %v\n%s", r, debug.Stack())
+                t.FailNow()
+        }</span>
+}
+
+// RunSuite executes suite tests respecting declared dependencies.
+// Suite must implement the Configurable interface via code generation.
+// Tests skip automatically if the required parent tests fail.
+// Returns complete suite result with test statuses and hierarchical structure.
+func RunSuite(t TestingT, s suite.TestingSuite) *SuiteResult <span class="cov1" title="1">{
+        // Check if suite provides dependency configuration
+        configurable, ok := s.(Configurable)
+        if !ok </span><span class="cov0" title="0">{
+                // Intentional panic following Go best practices for code generation tools.
+                // This immediately alerts developers about missing generated code with actionable steps.
+                // Similar pattern used by: go:embed (missing files), protobuf (missing .pb.go), and
+                // mockery (missing mocks).
+                panic(fmt.Sprintf("testify/depend: Suite %T is missing the GeneratedDependConfig() method (code generation required).\n\n"+
+                        "Run the dependgen code generator:\n"+
+                        "  go get -tool github.com/srgg/testify/depend/cmd/dependgen  # Install (Go 1.24+)\n"+
+                        "  //go:generate go tool github.com/srgg/testify/depend/cmd/dependgen %T  # Add to test file\n"+
+                        "  go generate ./...  # Generate code\n\n"+
+                        "For Go &lt; 1.24: go install github.com/srgg/testify/depend/cmd/dependgen@latest",
+                        s, s))</span>
+        }
+
+        <span class="cov1" title="1">config := configurable.GeneratedDependConfig()
+        return RunSuiteWithConfig(t, s, config.Registry, config.Order, config.Deps)</span>
+}
+
+// RunSuiteWithConfig executes suite tests with explicit dependency configuration.
+// Prefer RunSuite for code-generated configuration.
+// Tests execute in a specified order, skipping if parent dependencies fail.
+// Returns complete suite result with test statuses and hierarchical structure.
+func RunSuiteWithConfig(
+        t TestingT,
+        s suite.TestingSuite,
+        reg map[string]func(any),
+        order []string,
+        dep *Dep,
+) *SuiteResult <span class="cov4" title="2">{
+        // Recover from panics in the overall suite execution
+        defer recoverAndFailOnPanic(t)
+
+        // Get suite name for lifecycle hooks (matches testify/suite behavior)
+        methodFinder := reflect.TypeOf(s)
+        suiteName := methodFinder.Elem().Name()
+
+        // Build SuiteResult directly as tests execute
+        suiteResult := &amp;SuiteResult{
+                SuiteName: suiteName,
+                Tests:     make(map[string]*TestResult),
+                Status:    TestPassed, // Will be updated if any test fails
+        }
+
+        // Extract *testing.T from TestingT (handles both *testing.T and wrappers like SpyT)
+        var realT *testing.T
+        if concreteT, ok := t.(*testing.T); ok </span><span class="cov4" title="2">{
+                realT = concreteT
+        }</span> else<span class="cov0" title="0"> if unwrapper, ok := t.(interface{ Unwrap() *testing.T }); ok </span><span class="cov0" title="0">{
+                realT = unwrapper.Unwrap()
+        }</span> else<span class="cov0" title="0"> {
+                panic("TestingT must be *testing.T or provide Unwrap() *testing.T")</span>
+        }
+
+        // Set T for the suite (required for SetupSuite to use t.Cleanup, etc.)
+        <span class="cov4" title="2">s.SetT(realT)
+
+        // Set parent suite reference for subtest lifecycle hooks (SetupSubTest/TearDownSubTest)
+        s.SetS(s)
+
+        // Call SetupSuite if the suite implements it (runs ONCE before all tests)
+        if setupSuite, ok := s.(interface{ SetupSuite() }); ok </span><span class="cov4" title="2">{
+                setupSuite.SetupSuite()
+        }</span>
+
+        <span class="cov4" title="2">for _, name := range order </span><span class="cov10" title="6">{
+                testFn := reg[name]
+                parents := dep.Deps[name]
+
+                // Check if any required parent failed
+                shouldSkip := false
+                var failedParent string
+                for _, p := range parents </span><span class="cov4" title="2">{
+                        parentTest := suiteResult.Tests[p]
+                        if parentTest == nil || parentTest.Status != TestPassed </span><span class="cov0" title="0">{
+                                shouldSkip = true
+                                failedParent = p
+                                break</span>
+                        }
+                }
+
+                <span class="cov10" title="6">if shouldSkip </span><span class="cov0" title="0">{
+                        t.Run(name, func(t *testing.T) </span><span class="cov0" title="0">{
+                                t.Skipf("Skipping %s: dependency %s failed", name, failedParent)
+                        }</span>)
+                        <span class="cov0" title="0">suiteResult.Tests[name] = &amp;TestResult{
+                                Name:   name,
+                                Status: TestSkipped,
+                        }
+                        suiteResult.Status = TestFailed // Suite fails if any test is skipped
+                        continue</span>
+                }
+
+                // Run the test and capture pass/fail status
+                // t.Run() returns false if the test failed
+                <span class="cov10" title="6">testPassed := t.Run(name, func(subT *testing.T) </span><span class="cov10" title="6">{
+                        // Recover from panics in test execution
+                        defer func() </span><span class="cov10" title="6">{
+                                if r := recover(); r != nil </span><span class="cov0" title="0">{
+                                        t.Errorf("test panicked: %v\n%s", r, debug.Stack())
+                                        subT.Fail() // Mark the subtest as failed for proper test output
+                                }</span>
+                        }()
+
+                        // Set T for this test
+                        <span class="cov10" title="6">s.SetT(subT)
+
+                        // Call BeforeTest if the suite implements it
+                        if beforeTest, ok := s.(interface {
+                                BeforeTest(suiteName, testName string)
+                        }); ok </span><span class="cov6" title="3">{
+                                beforeTest.BeforeTest(suiteName, name)
+                        }</span>
+
+                        // Call SetupTest if the suite implements it
+                        <span class="cov10" title="6">if setupTest, ok := s.(interface{ SetupTest() }); ok </span><span class="cov6" title="3">{
+                                setupTest.SetupTest()
+                        }</span>
+
+                        // Run the actual test
+                        <span class="cov10" title="6">testFn(s)
+
+                        // Call TearDownTest if the suite implements it
+                        if tearDownTest, ok := s.(interface{ TearDownTest() }); ok </span><span class="cov6" title="3">{
+                                tearDownTest.TearDownTest()
+                        }</span>
+
+                        // Call AfterTest if the suite implements it
+                        <span class="cov10" title="6">if afterTest, ok := s.(interface {
+                                AfterTest(suiteName, testName string)
+                        }); ok </span><span class="cov6" title="3">{
+                                afterTest.AfterTest(suiteName, name)
+                        }</span>
+                })
+
+                // Record test result after t.Run() completes
+                <span class="cov10" title="6">testStatus := TestPassed
+                if !testPassed </span><span class="cov0" title="0">{
+                        testStatus = TestFailed
+                        suiteResult.Status = TestFailed // Mark suite as failed
+                }</span>
+                <span class="cov10" title="6">suiteResult.Tests[name] = &amp;TestResult{
+                        Name:   name,
+                        Status: testStatus,
+                }</span>
+        }
+
+        // Restore parent test T for TearDownSuite
+        <span class="cov4" title="2">s.SetT(realT)
+
+        // Call TearDownSuite if the suite implements it (runs ONCE after all tests)
+        if tearDownSuite, ok := s.(interface{ TearDownSuite() }); ok </span><span class="cov4" title="2">{
+                tearDownSuite.TearDownSuite()
+        }</span>
+
+        //// Record in global registry for cross-suite dependencies
+        //global.RecordSuite(suiteResult)
+        <span class="cov4" title="2">return suiteResult</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
